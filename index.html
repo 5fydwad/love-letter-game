@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>情书 · 同桌版</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #f7f1ea; --panel: #fffaf4; --ink: #3b2f2a; --muted: #8d7d74;
+    --line: #e8dcd0; --red: #b3323c; --red-soft: #f2dcd8; --gold: #b08a4a;
+  }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    min-height: 100vh; display: flex; justify-content: center;
+  }
+  #app { width: 100%; max-width: 520px; min-height: 100vh; position: relative; }
+  .screen { display: none; padding: 18px 16px 28px; min-height: 100vh; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* 开始界面 */
+  #startScreen { align-items: center; justify-content: center; text-align: center; }
+  #startScreen h1 {
+    font-size: 46px; letter-spacing: 10px; color: var(--red); font-weight: 700;
+    font-family: "Songti SC", "SimSun", serif; margin-bottom: 8px;
+  }
+  .sub { color: var(--muted); font-size: 13px; letter-spacing: 2px; margin-bottom: 30px; }
+  .setup { width: 100%; max-width: 320px; }
+  .label { font-size: 13px; color: var(--muted); margin: 18px 0 10px; text-align: left; }
+  .count-row { display: flex; gap: 10px; }
+  .count-btn {
+    flex: 1; padding: 12px 0; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); font-size: 15px; cursor: pointer;
+  }
+  .count-btn.active { border-color: var(--red); color: var(--red); font-weight: 600; background: var(--red-soft); }
+  #nameInputs { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  #nameInputs input {
+    width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); font-size: 15px; color: var(--ink); outline: none;
+  }
+  #nameInputs input:focus { border-color: var(--red); }
+  button.primary {
+    width: 100%; margin-top: 22px; padding: 14px 0; border: none; border-radius: 12px;
+    background: var(--red); color: #fff; font-size: 16px; letter-spacing: 2px; cursor: pointer;
+  }
+  button.primary:disabled { opacity: .45; }
+  .rules-link { margin-top: 16px; color: var(--muted); font-size: 13px; text-decoration: underline; cursor: pointer; }
+
+  /* 顶栏 */
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .round-info { font-size: 15px; font-weight: 600; }
+  .deck-info { font-size: 13px; color: var(--muted); }
+
+  /* 玩家 */
+  .players { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+  .p-card {
+    border: 1px solid var(--line); background: var(--panel); border-radius: 12px;
+    padding: 10px 12px; position: relative; transition: .2s;
+  }
+  .p-card.self { border-color: var(--gold); }
+  .p-card.current { box-shadow: 0 0 0 2px var(--red) inset; }
+  .p-card.out { opacity: .45; }
+  .p-name { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .p-tokens { font-size: 12px; color: var(--gold); letter-spacing: 1px; }
+  .p-tag { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .p-badge {
+    position: absolute; top: 8px; right: 8px; font-size: 10px; padding: 2px 6px;
+    border-radius: 8px; background: var(--red-soft); color: var(--red);
+  }
+
+  /* 牌桌 */
+  .table { display: flex; gap: 10px; margin-bottom: 10px; }
+  .pile { flex: 1; }
+  .pile-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .card {
+    border-radius: 10px; border: 1px solid var(--line); background: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06); position: relative;
+  }
+  .card .v { font-size: 22px; font-weight: 700; color: var(--red); line-height: 1; }
+  .card .n { font-size: 11px; color: var(--ink); margin-top: 4px; }
+  .card.small { width: 52px; height: 72px; }
+  .card.empty { color: var(--muted); font-size: 12px; justify-content: center; }
+  .faceup { flex: 1; }
+  .faceup-row { display: flex; gap: 6px; min-height: 72px; }
+  .faceup-row .card { width: 44px; height: 62px; }
+  .faceup-row .card .v { font-size: 18px; }
+  .faceup-row .card .n { font-size: 10px; }
+
+  /* 日志 */
+  .log {
+    flex: 1; min-height: 90px; max-height: 150px; overflow-y: auto;
+    background: rgba(255,255,255,.5); border-radius: 10px; padding: 10px 12px;
+    font-size: 12.5px; line-height: 1.7; color: var(--muted); margin-bottom: 10px;
+  }
+  .log p { margin-bottom: 3px; }
+  .log p.hl { color: var(--red); font-weight: 600; }
+
+  /* 操作区 */
+  .action { padding-bottom: 10px; }
+  .hint { font-size: 13px; color: var(--muted); text-align: center; margin-bottom: 10px; line-height: 1.5; }
+  .hand { display: flex; gap: 12px; justify-content: center; }
+  .hand .card {
+    width: 96px; height: 134px; cursor: pointer; transition: .15s;
+  }
+  .hand .card:active { transform: scale(.96); }
+  .hand .card.disabled { opacity: .35; pointer-events: none; }
+  .hand .card .v { font-size: 34px; }
+  .hand .card .n { font-size: 13px; }
+  .hand .card .d { font-size: 10px; color: var(--muted); margin-top: 3px; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .choice {
+    padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); font-size: 14px; cursor: pointer; color: var(--ink);
+  }
+  .choice:active { background: var(--red-soft); }
+
+  /* 遮罩 */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(40,30,26,.72); z-index: 100;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+    backdrop-filter: blur(3px);
+  }
+  .overlay.hidden { display: none; }
+  .overlay-card {
+    background: var(--panel); border-radius: 16px; padding: 26px 22px; width: 100%;
+    max-width: 340px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  .overlay-card p { font-size: 14px; color: var(--muted); line-height: 1.7; margin: 8px 0 4px; }
+  .turn-to { font-size: 22px; font-weight: 700; color: var(--red); }
+  .modal-title { font-size: 17px; font-weight: 600; margin-bottom: 12px; }
+  .modal-body { font-size: 14px; color: var(--muted); line-height: 1.8; }
+  .modal-body .big { font-size: 20px; color: var(--ink); font-weight: 600; }
+  .modal-body .card { display: inline-flex; width: 60px; height: 84px; margin: 6px; vertical-align: middle; }
+  .rules-body { text-align: left; font-size: 13px; color: var(--muted); line-height: 1.9; max-height: 60vh; overflow-y: auto; }
+  .rules-body b { color: var(--ink); }
+  .overlay-card.rules { max-width: 400px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="startScreen" class="screen active">
+    <h1>情书</h1>
+    <p class="sub">LOVE LETTER · 2-4 人同屏传阅</p>
+    <div class="setup">
+      <div class="label">玩家人数</div>
+      <div class="count-row">
+        <button class="count-btn" data-n="2">2 人</button>
+        <button class="count-btn active" data-n="3">3 人</button>
+        <button class="count-btn" data-n="4">4 人</button>
+      </div>
+      <div class="label">玩家昵称</div>
+      <div id="nameInputs"></div>
+      <button id="startBtn" class="primary">开始游戏</button>
+      <div class="rules-link" id="rulesBtn">查看规则</div>
+    </div>
+  </section>
+
+  <section id="gameScreen" class="screen">
+    <header class="topbar">
+      <div class="round-info" id="roundInfo">第 1 局</div>
+      <div class="deck-info" id="deckInfo">牌堆 0</div>
+    </header>
+    <div class="players" id="players"></div>
+    <div class="table">
+      <div class="pile">
+        <div class="pile-label">弃牌堆顶</div>
+        <div id="discardTop" class="card small empty">—</div>
+      </div>
+      <div class="faceup">
+        <div class="pile-label" id="faceUpLabel">明牌（2 人局）</div>
+        <div id="faceUp" class="faceup-row"></div>
+      </div>
+    </div>
+    <div class="log" id="log"></div>
+    <div class="action" id="action"></div>
+  </section>
+</div>
+
+<div id="passOverlay" class="overlay hidden">
+  <div class="overlay-card">
+    <div class="turn-to" id="passName">玩家</div>
+    <p>请把设备交给该玩家，其他人请回避</p>
+    <button class="primary" id="passBtn">查看我的牌</button>
+  </div>
+</div>
+
+<div id="modal" class="overlay hidden">
+  <div class="overlay-card">
+    <div class="modal-title" id="modalTitle">提示</div>
+    <div class="modal-body" id="modalBody"></div>
+    <button class="primary" id="modalBtn">继续</button>
+  </div>
+</div>
+
+<div id="rulesOverlay" class="overlay hidden">
+  <div class="overlay-card rules">
+    <div class="modal-title">规则速览</div>
+    <div class="rules-body">
+      <p><b>目标</b>：活到最后，或牌堆抽空时手牌最大。每局胜者获得 1 枚爱心。</p>
+      <p><b>2 人</b> 7 枚、<b>3 人</b> 5 枚、<b>4 人</b> 4 枚爱心获胜。</p>
+      <p><b>流程</b>：轮到你时抽 1 张牌，从手上 2 张中打出 1 张并执行效果。</p>
+      <p><b>1 守卫 ×5</b>：猜另一名玩家的手牌点数（不能猜 1），猜中对方出局。</p>
+      <p><b>2 神父 ×2</b>：私下查看一名玩家的手牌。</p>
+      <p><b>3 男爵 ×2</b>：与一名玩家比大小，点数小者出局，相同无事。</p>
+      <p><b>4 侍女 ×2</b>：自己受到保护，直到你下个回合开始。</p>
+      <p><b>5 王子 ×2</b>：指定一名玩家（可自己）弃掉手牌重抽，若弃掉公主则出局。</p>
+      <p><b>6 国王 ×1</b>：与一名玩家交换手牌。</p>
+      <p><b>7 伯爵夫人 ×1</b>：无效果；若手上同时有国王或王子，必须打出她。</p>
+      <p><b>8 公主 ×1</b>：弃掉她即出局。</p>
+      <p>不能指定受侍女保护的玩家；若无人可指定，效果作废。</p>
+    </div>
+    <button class="primary" id="rulesClose">明白了</button>
+  </div>
+</div>
+
+<script>
+const CARDS = {
+  1: { name: '守卫', desc: '猜另一名玩家的手牌点数（不能猜 1），猜中对方出局', count: 5 },
+  2: { name: '神父', desc: '私下查看一名玩家的手牌', count: 2 },
+  3: { name: '男爵', desc: '与一名玩家比大小，点数小者出局', count: 2 },
+  4: { name: '侍女', desc: '自己受到保护，直到下个回合开始', count: 2 },
+  5: { name: '王子', desc: '指定一名玩家（可自己）弃牌重抽', count: 2 },
+  6: { name: '国王', desc: '与一名玩家交换手牌', count: 1 },
+  7: { name: '伯爵夫人', desc: '无效果；手上有国王或王子时必须打出她', count: 1 },
+  8: { name: '公主', desc: '弃掉她即出局', count: 1 }
+};
+const TARGET_TOKENS = { 2: 7, 3: 5, 4: 4 };
+
+const state = {
+  playerCount: 3,
+  players: [],
+  deck: [],
+  removed: null,
+  faceUp: [],
+  discard: [],
+  current: 0,
+  round: 1,
+  need: 5,
+  waitingPass: false,
+  roundOver: false
+};
+
+function $(id) { return document.getElementById(id); }
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function makeDeck() {
+  const d = [];
+  Object.keys(CARDS).forEach(v => {
+    for (let i = 0; i < CARDS[v].count; i++) d.push(Number(v));
+  });
+  return shuffle(d);
+}
+function alivePlayers() { return state.players.filter(p => !p.out); }
+function nameOf(i) { return state.players[i].name; }
+function handOf(i) { return state.players[i].hand; }
+
+function renderNameInputs() {
+  const box = $('nameInputs');
+  const placeholder = ['玩家一', '玩家二', '玩家三', '玩家四'];
+  box.innerHTML = '';
+  for (let i = 0; i < state.playerCount; i++) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 8;
+    input.placeholder = placeholder[i];
+    input.value = '';
+    input.dataset.idx = i;
+    box.appendChild(input);
+  }
+}
+
+function initGame() {
+  const inputs = $('nameInputs').querySelectorAll('input');
+  state.players = [];
+  for (let i = 0; i < state.playerCount; i++) {
+    const v = inputs[i].value.trim();
+    state.players.push({
+      name: v || ['玩家一', '玩家二', '玩家三', '玩家四'][i],
+      tokens: 0, hand: [], protected: false, out: false
+    });
+  }
+  state.round = 1;
+  state.need = TARGET_TOKENS[state.playerCount];
+  $('startScreen').classList.remove('active');
+  $('gameScreen').classList.add('active');
+  startRound();
+}
+
+function startRound() {
+  state.roundOver = false;
+  state.deck = makeDeck();
+  state.discard = [];
+  state.faceUp = [];
+  state.removed = null;
+  state.players.forEach(p => {
+    p.hand = [state.deck.pop()];
+    p.protected = false;
+    p.out = false;
+  });
+  if (state.playerCount === 2) {
+    state.removed = state.deck.pop();
+    state.faceUp = [state.deck.pop(), state.deck.pop(), state.deck.pop()];
+  } else {
+    state.removed = state.deck.pop();
+  }
+  state.current = 0;
+  log(`—— 第 ${state.round} 局开始 ——`, true);
+  renderAll();
+  beginTurn();
+}
+
+function cardEl(v, cls) {
+  const div = document.createElement('div');
+  div.className = 'card' + (cls ? ' ' + cls : '');
+  div.innerHTML = `<div class="v">${v}</div><div class="n">${CARDS[v].name}</div>`;
+  return div;
+}
+
+function renderAll() {
+  $('roundInfo').textContent = `第 ${state.round} 局 · 先得 ${state.need} 颗爱心者胜`;
+  $('deckInfo').textContent = `牌堆剩余 ${state.deck.length}`;
+  renderPlayers();
+  renderDiscardTop();
+  renderFaceUp();
+}
+
+function renderPlayers() {
+  const box = $('players');
+  box.innerHTML = '';
+  state.players.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'p-card' + (i === state.current ? ' current' : '') + (p.out ? ' out' : '');
+    const hearts = p.tokens > 0 ? '♥'.repeat(p.tokens) : '';
+    let tag = '';
+    if (p.out) tag = '已出局';
+    else if (p.protected) tag = '受侍女保护';
+    if (state.waitingPass) tag = tag || '等待交接';
+    d.innerHTML = `
+      <div class="p-name">${p.name}</div>
+      <div class="p-tokens">${hearts || '—'}</div>
+      <div class="p-tag">${tag}</div>
+      ${i === state.current ? '<div class="p-badge">当前</div>' : ''}`;
+    box.appendChild(d);
+  });
+}
+
+function renderDiscardTop() {
+  const box = $('discardTop');
+  box.innerHTML = '';
+  box.className = 'card small';
+  const last = state.discard[state.discard.length - 1];
+  if (!last) {
+    box.classList.add('empty');
+    box.textContent = '—';
+  } else {
+    const c = cardEl(last.v, 'small');
+    c.style.width = '100%';
+    c.style.height = '100%';
+    c.style.border = 'none';
+    c.style.boxShadow = 'none';
+    box.appendChild(c);
+  }
+}
+
+function renderFaceUp() {
+  const box = $('faceUp');
+  box.innerHTML = '';
+  if (state.playerCount !== 2) {
+    $('faceUpLabel').textContent = '明牌（仅 2 人局有）';
+    box.innerHTML = '<span style="font-size:12px;color:#8d7d74">—</span>';
+    return;
+  }
+  $('faceUpLabel').textContent = '明牌（2 人局公开）';
+  state.faceUp.forEach(v => box.appendChild(cardEl(v)));
+}
+
+function log(text, highlight) {
+  const box = $('log');
+  if (!box) return;
+  const p = document.createElement('p');
+  if (highlight) p.className = 'hl';
+  p.textContent = text;
+  box.appendChild(p);
+  box.scrollTop = box.scrollHeight;
+}
+
+function showPass(name, cb) {
+  state.waitingPass = true;
+  renderPlayers();
+  $('passName').textContent = name;
+  $('passOverlay').classList.remove('hidden');
+  $('passBtn').onclick = () => {
+    $('passOverlay').classList.add('hidden');
+    state.waitingPass = false;
+    renderPlayers();
+    cb();
+  };
+}
+
+function showModal(title, html, btnText, cb) {
+  $('modalTitle').textContent = title;
+  $('modalBody').innerHTML = html;
+  $('modalBtn').textContent = btnText || '继续';
+  $('modal').classList.remove('hidden');
+  $('modalBtn').onclick = () => {
+    $('modal').classList.add('hidden');
+    if (cb) cb();
+  };
+}
+
+function beginTurn() {
+  const p = state.players[state.current];
+  if (p.out) { finishTurn(); return; }
+  if (state.deck.length === 0) { endRound(); return; }
+  p.protected = false;
+  p.hand.push(state.deck.pop());
+  renderAll();
+  log(`轮到 ${p.name}`);
+  showPass(p.name, renderAction);
+}
+
+function renderAction() {
+  const p = state.players[state.current];
+  const box = $('action');
+  box.innerHTML = '';
+  if (!p.hand.length) { finishTurn(); return; }
+
+  const hint = document.createElement('div');
+  hint.className = 'hint';
+  hint.textContent = '请选择一张牌打出';
+  box.appendChild(hint);
+
+  const hand = document.createElement('div');
+  hand.className = 'hand';
+
+  const mustCountess = p.hand.includes(7) && (p.hand.includes(5) || p.hand.includes(6));
+  p.hand.forEach((v, idx) => {
+    const c = cardEl(v);
+    const d = document.createElement('div');
+    d.className = 'd';
+    d.textContent = CARDS[v].desc;
+    c.appendChild(d);
+    if (mustCountess && v !== 7) c.classList.add('disabled');
+    c.onclick = () => playCard(idx);
+    hand.appendChild(c);
+  });
+  box.appendChild(hand);
+
+  if (mustCountess) {
+    const tip = document.createElement('div');
+    tip.className = 'hint';
+    tip.style.marginTop = '10px';
+    tip.textContent = '你手上有伯爵夫人和国王/王子，必须打出伯爵夫人';
+    box.appendChild(tip);
+  }
+}
+
+function playCard(idx) {
+  const p = state.players[state.current];
+  const v = p.hand.splice(idx, 1)[0];
+  state.discard.push({ v, owner: state.current });
+  log(`${p.name} 打出【${CARDS[v].name}】`);
+  renderAll();
+  resolveCard(v, p);
+}
+
+function eligibleTargets(includeSelf) {
+  return state.players
+    .map((p, i) => ({ p, i }))
+    .filter(o => !o.p.out && (includeSelf || o.i !== state.current) && (includeSelf && o.i === state.current ? true : !o.p.protected));
+}
+
+function chooseTarget(list, prompt, onPick) {
+  const box = $('action');
+  box.innerHTML = '';
+  const hint = document.createElement('div');
+  hint.className = 'hint';
+  hint.textContent = prompt;
+  box.appendChild(hint);
+  const wrap = document.createElement('div');
+  wrap.className = 'choices';
+  list.forEach(o => {
+    const b = document.createElement('button');
+    b.className = 'choice';
+    b.textContent = o.p.name;
+    b.onclick = () => onPick(o.i);
+    wrap.appendChild(b);
+  });
+  box.appendChild(wrap);
+}
+
+function resolveCard(v, p) {
+  const me = state.current;
+  if (v === 7) { finishTurn(); return; }
+  if (v === 8) {
+    p.out = true;
+    log(`${p.name} 弃掉公主，出局！`, true);
+    renderAll();
+    finishTurn();
+    return;
+  }
+  if (v === 4) {
+    p.protected = true;
+    log(`${p.name} 受到侍女保护`);
+    renderAll();
+    finishTurn();
+    return;
+  }
+
+  const targets = eligibleTargets(v === 5);
+  if (!targets.length) {
+    log('没有可指定的玩家，效果作废');
+    renderAll();
+    finishTurn();
+    return;
+  }
+
+  chooseTarget(targets, '请选择目标玩家', (ti) => {
+    applyEffect(v, me, ti);
+  });
+}
+
+function applyEffect(v, me, ti) {
+  const actor = state.players[me];
+  const target = state.players[ti];
+
+  if (v === 1) {
+    const wrap = $('action');
+    wrap.innerHTML = '';
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = `猜 ${target.name} 的手牌点数（不能猜 1）`;
+    wrap.appendChild(hint);
+    const box = document.createElement('div');
+    box.className = 'choices';
+    for (let g = 2; g <= 8; g++) {
+      const b = document.createElement('button');
+      b.className = 'choice';
+      b.textContent = `${g} ${CARDS[g].name}`;
+      b.onclick = () => {
+        if (target.hand[0] === g) {
+          target.out = true;
+          log(`${actor.name} 猜 ${g}，${target.name} 正是【${CARDS[g].name}】，出局！`, true);
+        } else {
+          log(`${actor.name} 猜 ${g}，${target.name} 不是这张`);
+        }
+        renderAll();
+        finishTurn();
+      };
+      box.appendChild(b);
+    }
+    wrap.appendChild(box);
+    return;
+  }
+
+  if (v === 2) {
+    showModal('神父 · 私下查看', `${target.name} 的手牌是<br><span class="big">${target.hand[0]} ${CARDS[target.hand[0]].name}</span><br><br>仅当前玩家可见，看完请继续`, '看完了', () => {
+      finishTurn();
+    });
+    return;
+  }
+
+  if (v === 3) {
+    const a = actor.hand[0], b = target.hand[0];
+    let msg = `${actor.name}：${a} ${CARDS[a].name}<br>${target.name}：${b} ${CARDS[b].name}<br><br>`;
+    if (a > b) {
+      target.out = true;
+      msg += `${target.name} 点数较小，出局！`;
+    } else if (b > a) {
+      actor.out = true;
+      msg += `${actor.name} 点数较小，出局！`;
+    } else {
+      msg += '点数相同，无事发生';
+    }
+    log(`${actor.name} 与 ${target.name} 比大小：${a} vs ${b}`, true);
+    renderAll();
+    showModal('男爵 · 比大小', msg, '继续', () => finishTurn());
+    return;
+  }
+
+  if (v === 5) {
+    const old = target.hand.shift();
+    state.discard.push({ v: old, owner: ti });
+    if (old === 8) {
+      target.out = true;
+      log(`${target.name} 被王子弃掉公主，出局！`, true);
+      renderAll();
+      showModal('王子', `${target.name} 弃掉了【公主】，出局！`, '继续', () => finishTurn());
+      return;
+    }
+    let nv = null;
+    if (state.deck.length) nv = state.deck.pop();
+    else if (state.removed !== null) { nv = state.removed; state.removed = null; }
+    if (nv !== null) target.hand.push(nv);
+    log(`${target.name} 弃掉【${CARDS[old].name}】，重新抽了一张牌`);
+    renderAll();
+    finishTurn();
+    return;
+  }
+
+  if (v === 6) {
+    const a = actor.hand[0];
+    actor.hand[0] = target.hand[0];
+    target.hand[0] = a;
+    log(`${actor.name} 与 ${target.name} 交换了手牌`);
+    renderAll();
+    showModal('国王 · 交换手牌', `你换到了<br><span class="big">${actor.hand[0]} ${CARDS[actor.hand[0]].name}</span><br><br>仅当前玩家可见`, '继续', () => finishTurn());
+    return;
+  }
+}
+
+function finishTurn() {
+  if (state.roundOver) return;
+  $('action').innerHTML = '';
+  const alive = alivePlayers();
+  if (alive.length === 1) { endRound(alive[0]); return; }
+  if (state.deck.length === 0) { endRound(null); return; }
+  let i = state.current;
+  do { i = (i + 1) % state.players.length; } while (state.players[i].out);
+  state.current = i;
+  renderAll();
+  beginTurn();
+}
+
+function discardSum(i) {
+  return state.discard.filter(d => d.owner === i).reduce((s, d) => s + d.v, 0);
+}
+
+function endRound(winner) {
+  if (state.roundOver) return;
+  state.roundOver = true;
+  const alive = alivePlayers();
+  const reveal = state.players.map(p =>
+    `${p.name}：${p.hand.length ? p.hand[0] + ' ' + CARDS[p.hand[0]].name : '无牌'}${p.out ? '（出局）' : ''}`
+  ).join('<br>');
+
+  let w = winner;
+  if (!w) {
+    let best = -1;
+    alive.forEach(p => { if (p.hand[0] > best) best = p.hand[0]; });
+    let cands = alive.filter(p => p.hand[0] === best);
+    if (cands.length > 1) {
+      let bestSum = -1;
+      cands.forEach(p => { const s = discardSum(state.players.indexOf(p)); if (s > bestSum) bestSum = s; });
+      cands = cands.filter(p => discardSum(state.players.indexOf(p)) === bestSum);
+    }
+    w = cands.length === 1 ? cands[0] : null;
+  }
+
+  let resultHtml = '';
+  if (w) {
+    w.tokens++;
+    resultHtml = `<b>${w.name}</b> 赢下本局，获得 1 颗爱心`;
+    log(`本局结束：${w.name} 获胜`, true);
+  } else {
+    resultHtml = '平局，本局无人获得爱心';
+    log('本局结束：平局', true);
+  }
+  renderAll();
+
+  const gameOver = w && w.tokens >= state.need;
+  showModal(
+    gameOver ? '游戏结束' : `第 ${state.round} 局结束`,
+    `各家手牌<br>${reveal}<br><br>${resultHtml}` +
+      (gameOver ? `<br><br><span class="big">${w.name} 集齐 ${state.need} 颗爱心，获胜！</span>` : ''),
+    gameOver ? '再来一局' : '进入下一局',
+    () => {
+      if (gameOver) {
+        state.players.forEach(p => { p.tokens = 0; });
+        state.round = 1;
+      } else {
+        state.round++;
+      }
+      state.roundOver = false;
+      startRound();
+    }
+  );
+}
+
+/* 事件绑定 */
+document.querySelectorAll('.count-btn').forEach(btn => {
+  btn.onclick = () => {
+    state.playerCount = Number(btn.dataset.n);
+    state.need = TARGET_TOKENS[state.playerCount];
+    document.querySelectorAll('.count-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderNameInputs();
+  };
+});
+$('startBtn').onclick = initGame;
+$('rulesBtn').onclick = () => $('rulesOverlay').classList.remove('hidden');
+$('rulesClose').onclick = () => $('rulesOverlay').classList.add('hidden');
+
+renderNameInputs();
+</script>
+</body>
+</html>
